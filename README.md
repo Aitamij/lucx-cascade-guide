@@ -2,7 +2,7 @@
 
 Пошаговое руководство по развёртыванию каскадной архитектуры на **Ubuntu 26.04** и [**LucX-UI**](https://github.com/AlexeyLCP/lucx-ui) (`v3.12.0+`): от первичной настройки VPS и автоматического обслуживания до конфигурации выходных и входных панелей, единого Cover (Masking 443), маршрутизации RU-трафика через [`ru-clean-geodata`](https://github.com/Aitamij/ru-clean-geodata), балансировщика `BurstObservatory` и защиты от сканеров (**Scanner Guard**).
 
-> Все личные домены, IP-адреса, имена пользователей и нестандартные порты заменены на плейсхолдеры (`<RU_DOMAIN>`, `<NL_DOMAIN>`, `<IP_RU>`, `<IP_NL>`, `<SSH_PORT>`, `<PANEL_PORT>` и т.д.) — подставьте свои значения.
+> Все личные домены, IP-адреса, имена пользователей и нестандартные порты заменены на плейсхолдеры (`<RU_DOMAIN>`, `<FOREIGN_DOMAIN>`, `<IP_RU>`, `<IP_FOREIGN>`, `<SSH_PORT>`, `<PANEL_PORT>` и т.д.) — подставьте свои значения.
 
 ## Содержание
 
@@ -29,7 +29,7 @@
 
 ## 0. Серверы, домены и DNS
 
-В схеме используется один или несколько входных серверов в РФ (`<RU_DOMAIN>`, IP `<IP_RU>`) и один или несколько выходных зарубежных серверов (`<NL_DOMAIN>` / `<EXT_1_DOMAIN>` … `<EXT_N_DOMAIN>`, IP `<IP_NL>` / `<IP_EXT_N>`).
+В схеме используется один или несколько входных серверов в РФ (`<RU_DOMAIN>`, IP `<IP_RU>`) и один или несколько выходных зарубежных серверов (`<FOREIGN_DOMAIN>` / `<FOREIGN_1_DOMAIN>` … `<FOREIGN_N_DOMAIN>`, IP `<IP_FOREIGN>` / `<IP_FOREIGN_N>`).
 
 Если своего домена нет, можно зарегистрировать бесплатный поддомен на [freedns.afraid.org](https://freedns.afraid.org/domain/registry/) (тип `A`, в `Destination` — IPv4 сервера).
 
@@ -38,8 +38,8 @@
 | Тип | Имя | Значение | Назначение |
 | --- | --- | --- | --- |
 | `A` | `<RU_DOMAIN>` | `<IP_RU>` | Входной RU-сервер: панель, Cover, NaiveProxy, Hysteria2, VLESS XHTTP |
-| `A` | `<NL_DOMAIN>` *(и др. выходы)* | `<IP_NL>` | Выходной зарубежный сервер |
-| `A` | `<X_RU_DOMAIN>` / `<X_NL_DOMAIN>` *(опционально)* | `<IP_RU>` / `<IP_NL>` | Только если выносите VLESS XHTTP на отдельный домен/Cover (например, через CDN) |
+| `A` | `<FOREIGN_DOMAIN>` *(и др. выходы)* | `<IP_FOREIGN>` | Выходной зарубежный сервер |
+| `A` | `<X_RU_DOMAIN>` / `<X_FOREIGN_DOMAIN>` *(опционально)* | `<IP_RU>` / `<IP_FOREIGN>` | Только если выносите VLESS XHTTP на отдельный домен/Cover (например, через CDN) |
 | `A` | `<DNS_NS_DOMAIN>` *(если нужен MasterDnsVPN)* | `<IP_RU>` | Имя DNS-сервера для делегирования (например, `d.example.com`) |
 | `NS` | `<DNS_TUNNEL_DOMAIN>` *(если нужен MasterDnsVPN)* | `<DNS_NS_DOMAIN>.` | Делегирование короткого поддомена туннеля (например, `n.example.com`) на RU-сервер |
 
@@ -49,7 +49,7 @@
 Проверка DNS:
 
 ```bash
-dig +short A <RU_DOMAIN> <NL_DOMAIN>
+dig +short A <RU_DOMAIN> <FOREIGN_DOMAIN>
 
 # Если настраивали MasterDnsVPN:
 dig +short A <DNS_NS_DOMAIN>
@@ -278,7 +278,7 @@ bash <(curl -fL https://raw.githubusercontent.com/AlexeyLCP/lucx-ui/main/install
 3. Порт панели: случайный нестандартный `<PANEL_PORT>`.
 4. Секретный путь (`webBasePath`): длинный случайный путь — сохраните.
 5. SSL: **Let's Encrypt for Domain** (не IP-сертификат).
-6. Домен: `<RU_DOMAIN>` на RU-сервере, `<NL_DOMAIN>` на зарубежном сервере.
+6. Домен: `<RU_DOMAIN>` на RU-сервере, `<FOREIGN_DOMAIN>` на зарубежном сервере.
 7. Порт ACME: loopback `29380` (стандартный для LucX; внешний `TCP/80` пересылается автоматически на время проверки).
 8. Reload command: стандартный.
 
@@ -288,7 +288,7 @@ bash <(curl -fL https://raw.githubusercontent.com/AlexeyLCP/lucx-ui/main/install
 1. **Выбор базы данных (`Database Selection`):** `1) SQLite` → `Enter` *(PostgreSQL нужен только при 500+ клиентах / множестве нод)*.
 2. **Порт панели (`Would you like to customize the Panel Port settings? [y/N]`):** введите `y` и задайте нестандартный `<PANEL_PORT>` *(или нажмите `Enter` для случайного порта)*.
 3. **Настройка SSL (`Choose SSL certificate setup method`):** введите **`1`** (`Let's Encrypt for Domain`) → `Enter`.
-4. **Домен (`Please enter your domain name`):** введите `<RU_DOMAIN>` (на RU VPS) или `<NL_DOMAIN>` (на зарубежном VPS) → `Enter`.
+4. **Домен (`Please enter your domain name`):** введите `<RU_DOMAIN>` (на RU VPS) или `<FOREIGN_DOMAIN>` (на зарубежном VPS) → `Enter`.
 5. **Локальный порт ACME (`Loopback port for acme.sh (default 29380, not 80)`):** `Enter` (оставить `29380`).
 6. **Изменить `--reloadcmd` (`Would you like to modify --reloadcmd for ACME? (y/n)`):** **`n`** → `Enter`.
 7. **Применить сертификат для панели (`Would you like to set this certificate for the panel? (y/n)`):** **`y`** → `Enter`.
@@ -710,7 +710,7 @@ flowchart LR
     C["Клиент (Телефон / ПК)"] -- "VLESS XHTTP / HY2 / Naive / Mieru1-3" --> RU["RU-сервер (<RU_DOMAIN>)"]
     C -- "Обходные: qWDTT / olcRTC / MasterDNS" --> RU
     RU -- "RU без блокировок\n(ru-clean-geodata)" --> DIR["Direct (РФ напрямую)"]
-    RU -- "Мосты по странам (NL / DE / FI / SE):\nVLESS XHTTP, HY2, Naive, Mieru1-3" --> EXT["Зарубежный VPS\n(<NL_DOMAIN> и др.)"]
+    RU -- "Мосты по странам (NL / DE / FI / SE):\nVLESS XHTTP, HY2, Naive, Mieru1-3" --> EXT["Зарубежный VPS\n(<FOREIGN_DOMAIN> и др.)"]
     RU -- "Трафик от qWDTT / olcRTC / MasterDNS:\nбалансировщик vless-auto (VLESS XHTTP / HY2)" --> EXT
     EXT --> NET["Мировой интернет"]
 ```
@@ -724,35 +724,35 @@ flowchart LR
 
 ---
 
-## 8. Настройка выходного зарубежного VPS (`<NL_DOMAIN>` и др.)
+## 8. Настройка выходного зарубежного VPS
 
-Повторите на каждом зарубежном сервере, подставляя его домен `<NL_DOMAIN>`.
+Повторите на каждом зарубежном сервере, подставляя его домен `<FOREIGN_DOMAIN>`.
 
 ### 8.1. Базовые настройки и маршрутизация
 
-- **Сертификаты панели и подписок:** `/root/cert/<NL_DOMAIN>/fullchain.pem` и `/root/cert/<NL_DOMAIN>/privkey.pem`.
+- **Сертификаты панели и подписок:** `/root/cert/<FOREIGN_DOMAIN>/fullchain.pem` и `/root/cert/<FOREIGN_DOMAIN>/privkey.pem`.
 - **Xray → Маршрутизация:** `domainStrategy: "AsIs"`, правила: `api → api`, `geoip:private → blocked`, `bittorrent → blocked`, остальное `direct`.
 
 ### 8.2. Входящие подключения (6 штук)
 
-1. **`Cover`** — порт `443`, `Hostname: <NL_DOMAIN>`, `Site source: Upstream → http://127.0.0.1:8080` (или `dir`/`zip`), `Routes`:
+1. **`Cover`** — порт `443`, `Hostname: <FOREIGN_DOMAIN>`, `Site source: Upstream → http://127.0.0.1:8080` (или `dir`/`zip`), `Routes`:
    ```text
    <XHTTP_PATH> 127.0.0.1:<XHTTP_LOCAL_PORT>
    ```
    *(Если загружаете сайт-заглушку как ZIP прямо в `Cover`, сначала сохраните новый инбаунд, а затем откройте его на редактирование → вкладка `Протокол` → `ZIP` — загрузка архива корректно работает только после первого сохранения инбаунда.)*
-2. **`VLESS XHTTP`** — `Listen: 127.0.0.1`, `Port: <XHTTP_LOCAL_PORT>`, `Transport: xhttp`, `Mode: auto`, `Path: <XHTTP_PATH>`, `Host: <NL_DOMAIN>`, `xPaddingBytes: 100-1000`, `XMUX: maxConnections=6, hMaxRequestTimes=600-900, hMaxReusableSecs=1800-3000`, `Security: none`.
+2. **`VLESS XHTTP`** — `Listen: 127.0.0.1`, `Port: <XHTTP_LOCAL_PORT>`, `Transport: xhttp`, `Mode: auto`, `Path: <XHTTP_PATH>`, `Host: <FOREIGN_DOMAIN>`, `xPaddingBytes: 100-1000`, `XMUX: maxConnections=6, hMaxRequestTimes=600-900, hMaxReusableSecs=1800-3000`, `Security: none`.
    - Клиенты: по одному сервисному клиенту на каждый RU-сервер (например, `RU1`, `RU2`, `flow` пустой).
-   - **Вкладка Hosts (External Proxy):** `Address: <NL_DOMAIN>`, `Port: 443`, `Security: tls`, `SNI: <NL_DOMAIN>`, `Host: <NL_DOMAIN>`, `Path: <XHTTP_PATH>`, `ALPN: h2, http/1.1`, `Fingerprint: firefox`.
-3. **`Hysteria2`** — `Port: 443` *(UDP, либо `<RESERVE_PORT_1>`)*, `Security: tls`, `SNI: <NL_DOMAIN>`, `ALPN: h3`, `FinalMask (UDP): salamander` + пароль + `packetSize: 512-1200`, `udpIdleTimeout: 60`. Клиенты: `RU1`, `RU2`.
-4. **`NaiveProxy`** — временный порт `<NAIVE_TMP_PORT>`, `Domain: <NL_DOMAIN>`, `Auto TLS: выкл.` (сертификат `<NL_DOMAIN>`), `EnableH3: выкл.`, `Probe resistance: вкл.`, `Behind cover: выкл.` (выставится через Masking), `Route through Xray: выкл.`. Клиенты: `RU1`, `RU2`.
+   - **Вкладка Hosts (External Proxy):** `Address: <FOREIGN_DOMAIN>`, `Port: 443`, `Security: tls`, `SNI: <FOREIGN_DOMAIN>`, `Host: <FOREIGN_DOMAIN>`, `Path: <XHTTP_PATH>`, `ALPN: h2, http/1.1`, `Fingerprint: firefox`.
+3. **`Hysteria2`** — `Port: 443` *(UDP, либо `<RESERVE_PORT_1>`)*, `Security: tls`, `SNI: <FOREIGN_DOMAIN>`, `ALPN: h3`, `FinalMask (UDP): salamander` + пароль + `packetSize: 512-1200`, `udpIdleTimeout: 60`. Клиенты: `RU1`, `RU2`.
+4. **`NaiveProxy`** — временный порт `<NAIVE_TMP_PORT>`, `Domain: <FOREIGN_DOMAIN>`, `Auto TLS: выкл.` (сертификат `<FOREIGN_DOMAIN>`), `EnableH3: выкл.`, `Probe resistance: вкл.`, `Behind cover: выкл.` (выставится через Masking), `Route through Xray: выкл.`. Клиенты: `RU1`, `RU2`.
 5. **`Mieru1`** — порт `<MIERU1_PORT>`, `portBindings`: `TCP` + `UDP` на `<MIERU1_PORT>`, `MTU: 1400`, `Route through Xray: выкл.`. Клиенты: `RU1`, `RU2`.
 6. **`Mieru3`** — порт `<MIERU3_START>`, `portBindings`: `TCP` + `UDP` на `portRange: "<MIERU3_START>-<MIERU3_END>"`, `MTU: 1400`, `Route through Xray: выкл.`. Клиенты: `RU1`, `RU2`.
 
 ### 8.3. Маскировка 443 (`Masking`) на зарубежном VPS
 
-1. Откройте **Маскировка (`/panel/masking`)**, создайте `SNI gateway`, укажите `PublicHost: <NL_DOMAIN>`.
-2. В **«За 443»** выберите **Cover** (`<NL_DOMAIN>`).
-3. В **«Снаружи»** отметьте **«Спрятать [Naive] за `<NL_DOMAIN>`:443»**.
+1. Откройте **Маскировка (`/panel/masking`)**, создайте `SNI gateway`, укажите `PublicHost: <FOREIGN_DOMAIN>`.
+2. В **«За 443»** выберите **Cover** (`<FOREIGN_DOMAIN>`).
+3. В **«Снаружи»** отметьте **«Спрятать [Naive] за `<FOREIGN_DOMAIN>`:443»**.
 4. Опцию UFW оставьте выключенной (порты уже открыты вручную); *«Спрятать панель на 443»* — по желанию.
 5. Нажмите **Применить** и скопируйте клиентские ссылки всех 5 протоколов для импорта на RU-сервер.
 
@@ -763,7 +763,7 @@ flowchart LR
 
 ---
 
-## 9. Настройка входного RU VPS (`<RU_DOMAIN>`)
+## 9. Настройка входного RU VPS
 
 ### 9.1. Исходящие подключения (Outbounds) с RU → зарубежные VPS
 
@@ -944,7 +944,7 @@ https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
 2. Откройте **Scanner Guard** в меню панели и проверьте наличие всех 6 URL.
 3. **Заполните Whitelist:**
    - на **зарубежных VPS** — добавьте `<IP_RU>/32` всех входных RU-серверов;
-   - на **RU VPS** — добавьте `<IP_NL>/32` (и остальных выходов) + ваш админский IP (если статический).
+   - на **RU VPS** — добавьте `<IP_FOREIGN>/32` (и остальных выходов) + ваш админский IP (если статический).
 4. Включите **Scanner Guard**, нажмите **Apply** и убедитесь, что статус активен и счётчик **Dropped connections** работает.
 
 ---
@@ -967,12 +967,12 @@ https://raw.githubusercontent.com/Loorrr293/blocklist/main/blocklist.txt
 systemctl is-active x-ui fail2ban
 ss -lntup | grep -E ':443|:8080|:53'
 curl -I https://<RU_DOMAIN>/
-curl -I https://<NL_DOMAIN>/
+curl -I https://<FOREIGN_DOMAIN>/
 journalctl -u x-ui -n 60 --no-pager
 ```
 
 На клиентском устройстве:
-- `https://api.ipify.org` через профили стран → показывает `<IP_NL>` (соответствующего зарубежного VPS);
+- `https://api.ipify.org` через профили стран → показывает `<IP_FOREIGN>` (соответствующего зарубежного VPS);
 - [`https://ipleak.net`](https://ipleak.net) → внешний IP соответствует зарубежному VPS, а в блоке DNS нет утечек DNS российского провайдера;
 - [`https://test-ipv6.com`](https://test-ipv6.com) → проверка работы IPv6 через каскад *(если IPv6 отключён — убедитесь, что нет утечки реального IPv6 провайдера)*;
 - незаблокированные российские сайты (банки, госсервисы) → открываются с `<IP_RU>` (`ru-clean-geodata → direct`);
